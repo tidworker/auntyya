@@ -1,0 +1,566 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wage Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+        :root {
+            --bg-color: #1a1a18;
+            --card-bg: #222220;
+            --border-color: #4a4a46;
+            --text-main: #d8d8d4;
+            --text-muted: #8b8b84;
+            --accent: #6b705c;
+            --accent-hover: #585d4c;
+            --highlight: #cbccc6;
+            --shadow: #0f0f0e;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Sketch-line aesthetics */
+        .sketch-border {
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-shadow: 3px 3px 0px 0px var(--shadow);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .sketch-border:hover:not(:disabled) {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0px 0px var(--shadow);
+        }
+
+        .sketch-border:active:not(:disabled) {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0px 0px var(--shadow);
+        }
+
+        .sketch-card {
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--card-bg);
+        }
+
+        .sketch-input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--border-color);
+            color: var(--text-main);
+            font-family: 'JetBrains Mono', monospace;
+            text-align: center;
+        }
+        
+        .sketch-input:focus {
+            outline: none;
+            border-bottom-color: var(--highlight);
+        }
+
+        /* Custom Checkbox */
+        .sketch-checkbox {
+            appearance: none;
+            background-color: transparent;
+            margin: 0;
+            font: inherit;
+            color: currentColor;
+            width: 1.5em;
+            height: 1.5em;
+            border: 2px solid var(--border-color);
+            border-radius: 0.15em;
+            display: grid;
+            place-content: center;
+            cursor: pointer;
+        }
+
+        .sketch-checkbox::before {
+            content: "";
+            width: 0.8em;
+            height: 0.8em;
+            transform: scale(0);
+            transition: 120ms transform ease-in-out;
+            box-shadow: inset 1em 1em var(--text-main);
+            transform-origin: center;
+            clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+        }
+
+        .sketch-checkbox:checked::before {
+            transform: scale(1);
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            background-color: rgba(15, 15, 14, 0.85);
+            backdrop-filter: blur(4px);
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+
+    <!-- Header -->
+    <header class="w-full max-w-5xl flex justify-between items-end mb-8 border-b-2 border-[#4a4a46] pb-4">
+        <div>
+            <h1 class="text-3xl font-light tracking-wider text-[var(--highlight)]">WAGE<span class="font-bold">CALC</span></h1>
+            <p class="text-sm text-[var(--text-muted)] mt-1 tracking-widest">WEEKLY TRACKER</p>
+        </div>
+        <button id="btn-open-settings" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)]" aria-label="Settings">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-2.82.33 1.65 1.65 0 0 0-.1 1.51 1.65 1.65 0 0 0 1.51 1H15a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2h-.09a1.65 1.65 0 0 0-1.51-1 1.65 1.65 0 0 0-.1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-.1H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0 .1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51.1H21a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51.1z"></path></svg>
+        </button>
+    </header>
+
+    <!-- Navigation -->
+    <div class="w-full max-w-5xl flex justify-between items-center mb-6">
+        <button id="btn-prev-week" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)]" aria-label="Previous Week">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </button>
+        
+        <div class="text-center flex flex-col items-center">
+            <h2 id="week-display" class="text-xl md:text-2xl font-mono text-[var(--highlight)]">--/-- - --/--</h2>
+            <button id="btn-today" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors mt-1 uppercase tracking-widest cursor-pointer">Jump to Today</button>
+        </div>
+
+        <button id="btn-next-week" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)]" aria-label="Next Week">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+    </div>
+
+    <!-- Calendar Grid -->
+    <div class="w-full max-w-5xl overflow-x-auto hide-scrollbar pb-4">
+        <div id="calendar-grid" class="flex lg:grid lg:grid-cols-7 gap-4 min-w-[800px] lg:min-w-0">
+            <!-- Days will be injected here -->
+        </div>
+    </div>
+
+    <!-- Weekly Summary -->
+    <div class="w-full max-w-5xl mt-8 sketch-card p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden">
+        <!-- Decorative bg elements -->
+        <div class="absolute top-0 right-0 w-32 h-32 bg-[var(--border-color)] opacity-10 rounded-bl-full pointer-events-none"></div>
+        <div class="absolute bottom-0 left-0 w-24 h-24 bg-[var(--border-color)] opacity-10 rounded-tr-full pointer-events-none"></div>
+
+        <div class="text-center md:text-left z-10">
+            <p class="text-sm text-[var(--text-muted)] tracking-widest mb-1">TOTAL HOURS</p>
+            <p class="text-4xl md:text-5xl font-mono text-[var(--highlight)]" id="summary-hours">0</p>
+        </div>
+        
+        <div class="hidden md:block w-px h-16 bg-[var(--border-color)] z-10"></div>
+        
+        <div class="text-center md:text-right z-10">
+            <p class="text-sm text-[var(--text-muted)] tracking-widest mb-1">WEEKLY WAGE (TWD)</p>
+            <p class="text-4xl md:text-5xl font-mono text-[var(--accent)]" id="summary-wage">0</p>
+        </div>
+    </div>
+
+    <!-- Modals -->
+
+    <!-- Edit Day Modal -->
+    <div id="modal-edit-day" class="fixed inset-0 modal-overlay hidden flex items-center justify-center z-50 p-4">
+        <div class="sketch-card w-full max-w-sm p-6 relative">
+            <button id="btn-close-edit" class="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            
+            <h3 class="text-xl font-light mb-1" id="edit-day-name">Monday</h3>
+            <p class="text-sm font-mono text-[var(--text-muted)] mb-6" id="edit-day-date">YYYY-MM-DD</p>
+            
+            <div class="flex items-center gap-3 mb-6">
+                <input type="checkbox" id="edit-is-off" class="sketch-checkbox">
+                <label for="edit-is-off" class="cursor-pointer text-lg tracking-wide">Day Off (休假)</label>
+            </div>
+            
+            <div class="mb-8" id="edit-hours-container">
+                <label for="edit-hours" class="block text-sm text-[var(--text-muted)] mb-2">Working Hours</label>
+                <div class="flex items-end gap-2">
+                    <input type="number" id="edit-hours" min="0" max="24" step="0.5" class="sketch-input text-3xl w-24 pb-1">
+                    <span class="text-xl text-[var(--text-muted)] mb-1">hrs</span>
+                </div>
+            </div>
+            
+            <div class="flex justify-end gap-4">
+                <button id="btn-cancel-edit" class="px-4 py-2 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
+                <button id="btn-save-edit" class="sketch-border px-6 py-2 bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="modal-settings" class="fixed inset-0 modal-overlay hidden flex items-center justify-center z-50 p-4">
+        <div class="sketch-card w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6 border-b border-[var(--border-color)] pb-4">
+                <h3 class="text-xl font-light tracking-wider">SETTINGS</h3>
+                <button id="btn-close-settings" class="text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            
+            <div class="mb-8">
+                <label for="setting-wage" class="block text-sm text-[var(--text-muted)] tracking-wide mb-2">Hourly Wage (TWD)</label>
+                <div class="flex items-end gap-2">
+                    <input type="number" id="setting-wage" min="0" step="1" class="sketch-input text-2xl w-32 pb-1">
+                </div>
+            </div>
+            
+            <div class="mb-8">
+                <h4 class="text-sm text-[var(--text-muted)] tracking-wide mb-4">Default Daily Hours</h4>
+                <div class="space-y-3" id="settings-days-container">
+                    <!-- Day settings injected by JS -->
+                </div>
+                <p class="text-xs text-[var(--accent)] mt-4 opacity-80">* Changes apply to current & future dates only.</p>
+            </div>
+            
+            <div class="flex justify-end gap-4">
+                <button id="btn-cancel-settings" class="px-4 py-2 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
+                <button id="btn-save-settings" class="sketch-border px-6 py-2 bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Utility Functions ---
+        
+        // Get Date string in YYYY-MM-DD format based on local time
+        function getLocalYYYYMMDD(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        // Get Monday of the week for a given date
+        function getMonday(d) {
+            const date = new Date(d);
+            const day = date.getDay();
+            const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
+            return new Date(date.setDate(diff));
+        }
+
+        function addDays(date, days) {
+            const result = new Date(date);
+            result.setDate(result.getDate() + days);
+            return result;
+        }
+
+        const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const DAY_NAMES_SHORT = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+        // --- Data Management ---
+
+        /*
+            Data Structure:
+            - overrides: { "YYYY-MM-DD": { hours: number, isOff: boolean } } -> Explicit user edits
+            - settingsHistory: Array of settings objects ordered by timestamp
+              [{ activeFromStr: "YYYY-MM-DD", wage: number, defaultHours: [mon, tue, wed, thu, fri, sat, sun] }]
+              Index 0 is Monday, 6 is Sunday.
+        */
+
+        const INITIAL_DATA = {
+            overrides: {},
+            settingsHistory: [
+                {
+                    activeFromStr: "1970-01-01", 
+                    wage: 210,
+                    defaultHours: [0, 2, 2, 2, 2, 5, 5] // Default: Mon 0(off), Tue-Fri 2, Sat-Sun 5
+                }
+            ]
+        };
+
+        let appData = JSON.parse(localStorage.getItem('wageCalcData')) || INITIAL_DATA;
+        let currentWeekStart = getMonday(new Date());
+        let editingDateStr = null;
+
+        function saveData() {
+            localStorage.setItem('wageCalcData', JSON.stringify(appData));
+        }
+
+        // Determine which settings apply to a specific date string
+        function getActiveSettingsForDate(dateStr) {
+            // History should be sorted oldest to newest implicitly by how we push, 
+            // but let's iterate backwards to find the latest applicable setting.
+            let activeSetting = appData.settingsHistory[0];
+            for (let i = appData.settingsHistory.length - 1; i >= 0; i--) {
+                const setting = appData.settingsHistory[i];
+                if (dateStr >= setting.activeFromStr) {
+                    activeSetting = setting;
+                    break;
+                }
+            }
+            return activeSetting;
+        }
+
+        // Get effective data for a specific date object
+        function getDayData(dateObj) {
+            const dateStr = getLocalYYYYMMDD(dateObj);
+            
+            // 1. Check for manual override
+            if (appData.overrides[dateStr]) {
+                return {
+                    isOff: appData.overrides[dateStr].isOff,
+                    hours: appData.overrides[dateStr].hours,
+                    wage: appData.overrides[dateStr].hours * getActiveSettingsForDate(dateStr).wage
+                };
+            }
+
+            // 2. Use applicable default settings
+            const settings = getActiveSettingsForDate(dateStr);
+            // JS getDay(): Sun=0, Mon=1... Map to our array (Mon=0, Sun=6)
+            const dayIndex = (dateObj.getDay() + 6) % 7; 
+            const hours = settings.defaultHours[dayIndex];
+            
+            return {
+                isOff: hours === 0, // Default logic: if 0 hours, it's an off day
+                hours: hours,
+                wage: hours * settings.wage
+            };
+        }
+
+        // --- DOM Elements ---
+        const gridEl = document.getElementById('calendar-grid');
+        const weekDisplayEl = document.getElementById('week-display');
+        const summaryHoursEl = document.getElementById('summary-hours');
+        const summaryWageEl = document.getElementById('summary-wage');
+
+        // Modals
+        const modalEdit = document.getElementById('modal-edit-day');
+        const modalSettings = document.getElementById('modal-settings');
+
+        // --- Rendering ---
+
+        function renderCalendar() {
+            gridEl.innerHTML = '';
+            let totalHours = 0;
+            let totalWage = 0;
+
+            const weekEnd = addDays(currentWeekStart, 6);
+            weekDisplayEl.innerText = `${currentWeekStart.toLocaleDateString(undefined, {month:'numeric', day:'numeric'})} - ${weekEnd.toLocaleDateString(undefined, {month:'numeric', day:'numeric'})}`;
+
+            const todayStr = getLocalYYYYMMDD(new Date());
+
+            for (let i = 0; i < 7; i++) {
+                const currentDate = addDays(currentWeekStart, i);
+                const dateStr = getLocalYYYYMMDD(currentDate);
+                const dayData = getDayData(currentDate);
+                
+                totalHours += dayData.hours;
+                totalWage += dayData.wage;
+
+                const isToday = dateStr === todayStr;
+                const isPast = dateStr < todayStr;
+                const isOff = dayData.isOff;
+
+                // Build Card HTML
+                const card = document.createElement('div');
+                card.className = `sketch-border bg-[var(--card-bg)] p-4 flex-1 min-w-[140px] cursor-pointer flex flex-col justify-between relative group ${isToday ? 'border-[var(--highlight)]' : ''}`;
+                card.onclick = () => openEditModal(dateStr, currentDate);
+
+                let statusBadge = '';
+                if (isToday) {
+                    statusBadge = `<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--highlight)]" title="Today"></span>`;
+                }
+
+                let contentHtml = '';
+                if (isOff) {
+                    contentHtml = `
+                        <div class="flex-1 flex items-center justify-center my-4">
+                            <span class="text-xl font-mono text-[var(--text-muted)] rotate-[-10deg] border border-[var(--text-muted)] px-3 py-1 rounded">OFF</span>
+                        </div>
+                        <div class="text-right border-t border-[#3a3a36] pt-2 mt-auto">
+                            <p class="text-xs text-[var(--text-muted)]">Wage</p>
+                            <p class="font-mono text-[var(--text-muted)]">0</p>
+                        </div>
+                    `;
+                } else {
+                    contentHtml = `
+                        <div class="flex-1 flex flex-col justify-center my-4">
+                            <p class="text-3xl font-mono text-[var(--text-main)] group-hover:text-[var(--highlight)] transition-colors">${dayData.hours}<span class="text-sm ml-1 text-[var(--text-muted)]">h</span></p>
+                        </div>
+                        <div class="text-right border-t border-[#3a3a36] pt-2 mt-auto">
+                            <p class="text-xs text-[var(--text-muted)] tracking-wider">WAGE</p>
+                            <p class="font-mono text-lg text-[var(--accent)]">${dayData.wage}</p>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    ${statusBadge}
+                    <div class="flex justify-between items-baseline mb-2">
+                        <h3 class="font-medium tracking-widest text-sm ${isToday ? 'text-[var(--highlight)]' : 'text-[var(--text-muted)]'}">${DAY_NAMES_SHORT[i]}</h3>
+                        <span class="text-xs font-mono text-[var(--text-muted)]">${currentDate.getDate()}</span>
+                    </div>
+                    ${contentHtml}
+                    <!-- Edit overlay hint -->
+                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded backdrop-blur-[1px]">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                    </div>
+                `;
+                
+                gridEl.appendChild(card);
+            }
+
+            summaryHoursEl.innerText = totalHours;
+            summaryWageEl.innerText = totalWage.toLocaleString();
+        }
+
+        // --- Edit Day Modal Logic ---
+        
+        const editIsOffCheckbox = document.getElementById('edit-is-off');
+        const editHoursInput = document.getElementById('edit-hours');
+        const editHoursContainer = document.getElementById('edit-hours-container');
+
+        function openEditModal(dateStr, dateObj) {
+            editingDateStr = dateStr;
+            const dayData = getDayData(dateObj);
+            
+            document.getElementById('edit-day-name').innerText = DAY_NAMES[(dateObj.getDay() + 6) % 7];
+            document.getElementById('edit-day-date').innerText = dateStr;
+            
+            editIsOffCheckbox.checked = dayData.isOff;
+            editHoursInput.value = dayData.hours;
+            
+            toggleHoursInput();
+            
+            modalEdit.classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            modalEdit.classList.add('hidden');
+            editingDateStr = null;
+        }
+
+        function toggleHoursInput() {
+            if (editIsOffCheckbox.checked) {
+                editHoursContainer.style.opacity = '0.3';
+                editHoursInput.disabled = true;
+                editHoursInput.value = 0;
+            } else {
+                editHoursContainer.style.opacity = '1';
+                editHoursInput.disabled = false;
+                // If it was 0, suggest a default when untoggled, but for simplicity let user type
+            }
+        }
+
+        editIsOffCheckbox.addEventListener('change', toggleHoursInput);
+
+        document.getElementById('btn-save-edit').addEventListener('click', () => {
+            if (!editingDateStr) return;
+            
+            const isOff = editIsOffCheckbox.checked;
+            const hours = isOff ? 0 : parseFloat(editHoursInput.value) || 0;
+
+            appData.overrides[editingDateStr] = { isOff, hours };
+            saveData();
+            renderCalendar();
+            closeEditModal();
+        });
+
+        document.getElementById('btn-close-edit').addEventListener('click', closeEditModal);
+        document.getElementById('btn-cancel-edit').addEventListener('click', closeEditModal);
+
+        // --- Settings Modal Logic ---
+
+        function openSettingsModal() {
+            // Get latest settings
+            const latestSettings = appData.settingsHistory[appData.settingsHistory.length - 1];
+            
+            document.getElementById('setting-wage').value = latestSettings.wage;
+            
+            const daysContainer = document.getElementById('settings-days-container');
+            daysContainer.innerHTML = '';
+            
+            DAY_NAMES.forEach((dayName, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex justify-between items-center bg-[#1e1e1d] p-2 rounded border border-[#3a3a36]';
+                row.innerHTML = `
+                    <span class="text-sm w-24">${dayName}</span>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="set-hr-${index}" min="0" max="24" step="0.5" value="${latestSettings.defaultHours[index]}" class="sketch-input w-16 text-right">
+                        <span class="text-xs text-[var(--text-muted)]">h</span>
+                    </div>
+                `;
+                daysContainer.appendChild(row);
+            });
+
+            modalSettings.classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            modalSettings.classList.add('hidden');
+        }
+
+        document.getElementById('btn-save-settings').addEventListener('click', () => {
+            const newWage = parseFloat(document.getElementById('setting-wage').value) || 0;
+            const newHours = [];
+            for (let i = 0; i < 7; i++) {
+                newHours.push(parseFloat(document.getElementById(`set-hr-${i}`).value) || 0);
+            }
+
+            const todayStr = getLocalYYYYMMDD(new Date());
+            
+            // Check if latest setting is already from today
+            const latestSetting = appData.settingsHistory[appData.settingsHistory.length - 1];
+            
+            if (latestSetting.activeFromStr === todayStr) {
+                // Update today's settings
+                latestSetting.wage = newWage;
+                latestSetting.defaultHours = newHours;
+            } else {
+                // Push new historical record
+                appData.settingsHistory.push({
+                    activeFromStr: todayStr,
+                    wage: newWage,
+                    defaultHours: newHours
+                });
+            }
+
+            saveData();
+            renderCalendar();
+            closeSettingsModal();
+        });
+
+        document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
+        document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
+        document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+
+        // --- Navigation ---
+        
+        document.getElementById('btn-prev-week').addEventListener('click', () => {
+            currentWeekStart = addDays(currentWeekStart, -7);
+            renderCalendar();
+        });
+
+        document.getElementById('btn-next-week').addEventListener('click', () => {
+            currentWeekStart = addDays(currentWeekStart, 7);
+            renderCalendar();
+        });
+
+        document.getElementById('btn-today').addEventListener('click', () => {
+            currentWeekStart = getMonday(new Date());
+            renderCalendar();
+        });
+
+        // Initialize
+        renderCalendar();
+
+    </script>
+</body>
+</html>
+```
