@@ -3,57 +3,64 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wage Calculator</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Wage Calculator (Vue 3)</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 
         :root {
-            --bg-color: #1a1a18;
-            --card-bg: #222220;
-            --border-color: #4a4a46;
-            --text-main: #d8d8d4;
-            --text-muted: #8b8b84;
-            --accent: #6b705c;
-            --accent-hover: #585d4c;
-            --highlight: #cbccc6;
-            --shadow: #0f0f0e;
+            /* Strict Dark Morandi Palette */
+            --bg-color: #232423;
+            --card-bg: #323331;
+            --border-color: #595b58;
+            --text-main: #c5c7c4;
+            --text-muted: #848782;
+            --accent-red: #8c4f4a; 
+            --accent-red-hover: #73403c;
+            --highlight: #a8aba5;
+            --shadow: #141514;
         }
 
-        body {
+        body, html {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden; /* Prevents body scroll, forces internal layout scroll */
             background-color: var(--bg-color);
             color: var(--text-main);
             font-family: 'Inter', sans-serif;
             -webkit-font-smoothing: antialiased;
         }
 
-        .font-mono {
-            font-family: 'JetBrains Mono', monospace;
-        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
 
         /* Sketch-line aesthetics */
         .sketch-border {
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-            box-shadow: 3px 3px 0px 0px var(--shadow);
-            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            border: 2px solid var(--border-color);
+            border-radius: 2px 10px 4px 8px;
+            box-shadow: 2px 3px 0px 0px var(--shadow);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.2s ease;
         }
 
-        .sketch-border:hover:not(:disabled) {
+        button.sketch-border:hover:not(:disabled) {
             transform: translate(-1px, -1px);
-            box-shadow: 4px 4px 0px 0px var(--shadow);
+            box-shadow: 3px 4px 0px 0px var(--shadow);
         }
 
-        .sketch-border:active:not(:disabled) {
-            transform: translate(2px, 2px);
+        button.sketch-border:active:not(:disabled) {
+            transform: translate(1px, 1px);
             box-shadow: 1px 1px 0px 0px var(--shadow);
         }
+        
+        button:disabled { cursor: not-allowed; opacity: 0.7; }
 
         .sketch-card {
             border: 2px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: 8px 3px 9px 4px;
             background-color: var(--card-bg);
+            box-shadow: 3px 3px 0px 0px var(--shadow);
         }
 
         .sketch-input {
@@ -64,7 +71,6 @@
             font-family: 'JetBrains Mono', monospace;
             text-align: center;
         }
-        
         .sketch-input:focus {
             outline: none;
             border-bottom-color: var(--highlight);
@@ -75,491 +81,594 @@
             appearance: none;
             background-color: transparent;
             margin: 0;
-            font: inherit;
             color: currentColor;
-            width: 1.5em;
-            height: 1.5em;
+            width: 1.25em;
+            height: 1.25em;
             border: 2px solid var(--border-color);
-            border-radius: 0.15em;
+            border-radius: 2px 6px 3px 4px;
             display: grid;
             place-content: center;
             cursor: pointer;
         }
-
         .sketch-checkbox::before {
             content: "";
-            width: 0.8em;
-            height: 0.8em;
+            width: 0.65em;
+            height: 0.65em;
             transform: scale(0);
             transition: 120ms transform ease-in-out;
             box-shadow: inset 1em 1em var(--text-main);
             transform-origin: center;
             clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
         }
+        .sketch-checkbox:checked::before { transform: scale(1); }
 
-        .sketch-checkbox:checked::before {
-            transform: scale(1);
+        /* Paid State Colors */
+        .paid-bg {
+            background-color: #3b2a29 !important; /* Muted red background */
+            border-color: #6a3a37 !important;
+        }
+        
+        /* Progress Bar for Long Press */
+        .progress-btn {
+            position: relative;
+            overflow: hidden;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .progress-fill {
+            position: absolute;
+            top: 0; left: 0; height: 100%;
+            background-color: rgba(255, 255, 255, 0.2);
+            width: 0%;
+            pointer-events: none;
         }
 
         /* Modal Overlay */
         .modal-overlay {
-            background-color: rgba(15, 15, 14, 0.85);
-            backdrop-filter: blur(4px);
+            background-color: rgba(20, 21, 20, 0.85);
+            backdrop-filter: blur(3px);
         }
 
-        .hide-scrollbar::-webkit-scrollbar {
-            display: none;
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Badge SVGs */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
+            border-radius: 2px 6px 2px 4px;
+            font-size: 0.65rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            border: 1px solid currentColor;
         }
-        .hide-scrollbar {
-            -ms-overflow-style: none;
-            scrollbar-width: none;
+
+        /* Number Input Hiding Spinners */
+        input[type="number"]::-webkit-inner-spin-button, 
+        input[type="number"]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
         }
+        input[type="number"] { -moz-appearance: textfield; }
     </style>
 </head>
-<body class="min-h-screen p-4 md:p-8 flex flex-col items-center">
+<body id="app" class="flex flex-col h-screen w-full mx-auto max-w-3xl">
 
-    <!-- Header -->
-    <header class="w-full max-w-5xl flex justify-between items-end mb-8 border-b-2 border-[#4a4a46] pb-4">
+    <!-- 1. Header (Fixed Top) -->
+    <header class="flex-shrink-0 p-4 pb-2 border-b-2 border-[var(--border-color)] bg-[var(--bg-color)] z-10 flex justify-between items-end">
         <div>
-            <h1 class="text-3xl font-light tracking-wider text-[var(--highlight)]">WAGE<span class="font-bold">CALC</span></h1>
-            <p class="text-sm text-[var(--text-muted)] mt-1 tracking-widest">WEEKLY TRACKER</p>
+            <h1 class="text-2xl md:text-3xl font-light tracking-wider text-[var(--highlight)]">WAGE<span class="font-bold text-[var(--text-main)]">CALC</span></h1>
+            <p class="text-[10px] md:text-xs text-[var(--text-muted)] mt-1 tracking-widest flex items-center gap-1">
+                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                WEEKLY TRACKER
+            </p>
         </div>
-        <button id="btn-open-settings" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)]" aria-label="Settings">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-2.82.33 1.65 1.65 0 0 0-.1 1.51 1.65 1.65 0 0 0 1.51 1H15a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2h-.09a1.65 1.65 0 0 0-1.51-1 1.65 1.65 0 0 0-.1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-.1H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0 .1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51.1H21a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51.1z"></path></svg>
-        </button>
+        <div class="flex items-center gap-3">
+            <!-- Global Unpaid Button -->
+            <button @click="openGlobalPay" :disabled="unpaidTotal === 0" :class="['sketch-border p-1.5 px-3 bg-[var(--card-bg)] text-right group', unpaidTotal === 0 ? 'opacity-50' : 'cursor-pointer']" aria-label="Global Settlement">
+                <div class="flex flex-col items-end">
+                    <p class="text-[9px] md:text-[10px] text-[var(--text-muted)] tracking-widest mb-0.5 group-hover:text-[var(--text-main)] transition-colors flex items-center gap-1">
+                        未結帳總額
+                        <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="opacity-50 group-hover:opacity-100 transition-opacity"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    </p>
+                    <p class="text-lg md:text-xl font-mono text-[var(--text-main)]">$<span>{{ unpaidTotal.toLocaleString() }}</span></p>
+                </div>
+            </button>
+            <button @click="openSettings" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)] hover:text-white" aria-label="Settings">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-2.82.33 1.65 1.65 0 0 0-.1 1.51 1.65 1.65 0 0 0 1.51 1H15a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2h-.09a1.65 1.65 0 0 0-1.51-1 1.65 1.65 0 0 0-.1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-.1H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0 .1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51.1H21a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51.1z"></path></svg>
+            </button>
+        </div>
     </header>
 
-    <!-- Navigation -->
-    <div class="w-full max-w-5xl flex justify-between items-center mb-6">
-        <button id="btn-prev-week" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)]" aria-label="Previous Week">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-        </button>
+    <!-- 2. Calendar Area (Scrollable Middle) -->
+    <main class="flex-grow overflow-y-auto hide-scrollbar flex flex-col p-4">
         
-        <div class="text-center flex flex-col items-center">
-            <h2 id="week-display" class="text-xl md:text-2xl font-mono text-[var(--highlight)]">--/-- - --/--</h2>
-            <button id="btn-today" class="text-xs text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors mt-1 uppercase tracking-widest cursor-pointer">Jump to Today</button>
-        </div>
-
-        <button id="btn-next-week" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)]" aria-label="Next Week">
-            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-        </button>
-    </div>
-
-    <!-- Calendar Grid -->
-    <div class="w-full max-w-5xl overflow-x-auto hide-scrollbar pb-4">
-        <div id="calendar-grid" class="flex lg:grid lg:grid-cols-7 gap-4 min-w-[800px] lg:min-w-0">
-            <!-- Days will be injected here -->
-        </div>
-    </div>
-
-    <!-- Weekly Summary -->
-    <div class="w-full max-w-5xl mt-8 sketch-card p-6 md:p-8 flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden">
-        <!-- Decorative bg elements -->
-        <div class="absolute top-0 right-0 w-32 h-32 bg-[var(--border-color)] opacity-10 rounded-bl-full pointer-events-none"></div>
-        <div class="absolute bottom-0 left-0 w-24 h-24 bg-[var(--border-color)] opacity-10 rounded-tr-full pointer-events-none"></div>
-
-        <div class="text-center md:text-left z-10">
-            <p class="text-sm text-[var(--text-muted)] tracking-widest mb-1">TOTAL HOURS</p>
-            <p class="text-4xl md:text-5xl font-mono text-[var(--highlight)]" id="summary-hours">0</p>
-        </div>
-        
-        <div class="hidden md:block w-px h-16 bg-[var(--border-color)] z-10"></div>
-        
-        <div class="text-center md:text-right z-10">
-            <p class="text-sm text-[var(--text-muted)] tracking-widest mb-1">WEEKLY WAGE (TWD)</p>
-            <p class="text-4xl md:text-5xl font-mono text-[var(--accent)]" id="summary-wage">0</p>
-        </div>
-    </div>
-
-    <!-- Modals -->
-
-    <!-- Edit Day Modal -->
-    <div id="modal-edit-day" class="fixed inset-0 modal-overlay hidden flex items-center justify-center z-50 p-4">
-        <div class="sketch-card w-full max-w-sm p-6 relative">
-            <button id="btn-close-edit" class="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-main)]">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        <!-- Week Navigation -->
+        <div class="w-full flex justify-between items-center mb-6">
+            <button @click="changeWeek(-7)" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)] hover:text-white" aria-label="Previous Week">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
             </button>
             
-            <h3 class="text-xl font-light mb-1" id="edit-day-name">Monday</h3>
-            <p class="text-sm font-mono text-[var(--text-muted)] mb-6" id="edit-day-date">YYYY-MM-DD</p>
-            
-            <div class="flex items-center gap-3 mb-6">
-                <input type="checkbox" id="edit-is-off" class="sketch-checkbox">
-                <label for="edit-is-off" class="cursor-pointer text-lg tracking-wide">Day Off (休假)</label>
+            <div class="text-center flex flex-col items-center">
+                <h2 class="text-lg md:text-xl font-mono text-[var(--highlight)]">{{ weekDisplay }}</h2>
+                <button @click="goToToday" class="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors mt-1 tracking-widest flex items-center gap-1 cursor-pointer">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    JUMP TO TODAY
+                </button>
             </div>
-            
-            <div class="mb-8" id="edit-hours-container">
-                <label for="edit-hours" class="block text-sm text-[var(--text-muted)] mb-2">Working Hours</label>
-                <div class="flex items-end gap-2">
-                    <input type="number" id="edit-hours" min="0" max="24" step="0.5" class="sketch-input text-3xl w-24 pb-1">
-                    <span class="text-xl text-[var(--text-muted)] mb-1">hrs</span>
+
+            <button @click="changeWeek(7)" class="sketch-border p-2 bg-[var(--card-bg)] text-[var(--text-main)] hover:text-white" aria-label="Next Week">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+        </div>
+
+        <!-- 7 Days Horizontal List -->
+        <div class="flex flex-1 items-center overflow-x-auto snap-x snap-mandatory gap-4 pb-4 hide-scrollbar px-2 w-full">
+            <div v-for="day in weekDays" :key="day.dateStr" 
+                 @click="openDayEdit(day)"
+                 :class="['sketch-border p-4 flex flex-col justify-between relative flex-none w-[75vw] max-w-[280px] h-[80%] min-h-[250px] snap-center cursor-pointer transition-colors', day.isPaid ? 'paid-bg' : 'bg-[var(--card-bg)] hover:border-[var(--highlight)]', (day.dateStr === todayStr && !day.isPaid) ? 'border-[var(--text-main)]' : '']">
+                
+                <span v-if="day.dateStr === todayStr" class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--text-main)]" title="Today"></span>
+
+                <!-- Top Row: Date & Badges -->
+                <div class="flex justify-between items-start mb-2">
+                    <div class="flex flex-col">
+                        <span class="font-mono text-xs" :class="day.isPaid ? 'text-[#c9a7a5]' : 'text-[var(--text-muted)]'">{{ day.displayDate }}</span>
+                        <h3 class="font-medium tracking-widest text-lg" :class="day.isPaid ? 'text-[#e8d7d6]' : 'text-[var(--text-main)]'">{{ DAY_NAMES_SHORT[day.dayIndex] }}</h3>
+                    </div>
+                    
+                    <div class="flex flex-col items-end gap-1">
+                        <div v-if="day.isPaid" class="badge bg-[var(--bg-color)] border-[var(--bg-color)] text-[var(--accent-red)]">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> PAID
+                        </div>
+                        <div v-else-if="!day.isEarned" class="badge border-[var(--border-color)] text-[var(--text-muted)]">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> WAIT (5AM)
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Middle: Hours Display -->
+                <div class="text-center my-4 flex-grow flex items-center justify-center">
+                    <span v-if="day.isOff" class="text-3xl font-mono text-[var(--text-muted)] tracking-widest">OFF</span>
+                    <span v-else class="text-5xl font-mono" :class="day.isPaid ? 'text-[#e8d7d6]' : 'text-[var(--text-main)]'">{{ day.hours }}<span class="text-xl text-[var(--text-muted)] ml-1">h</span></span>
+                </div>
+
+                <!-- Bottom Row: Daily Total -->
+                <div class="text-right mt-auto border-t border-[var(--border-color)] pt-2" :class="{ 'opacity-40': !day.isEarned && !day.isPaid }">
+                    <p class="text-[10px] text-[var(--text-muted)] tracking-wider">DAILY TWD</p>
+                    <p class="font-mono text-xl leading-none mt-1" :class="day.isPaid ? 'text-[#e8d7d6]' : 'text-[var(--highlight)]'">$<span>{{ day.wage.toLocaleString() }}</span></p>
                 </div>
             </div>
-            
-            <div class="flex justify-end gap-4">
-                <button id="btn-cancel-edit" class="px-4 py-2 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
-                <button id="btn-save-edit" class="sketch-border px-6 py-2 bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]">Save</button>
+        </div>
+    </main>
+
+    <!-- 3. Weekly Summary (Fixed Bottom) -->
+    <footer class="flex-shrink-0 p-4 border-t-2 border-[var(--border-color)] bg-[var(--bg-color)] shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.3)] z-10">
+        <div class="flex flex-row justify-between items-end gap-4 max-w-3xl mx-auto">
+            <div class="flex-1">
+                <button @mousedown="startWeeklySettle" @touchstart.prevent="startWeeklySettle"
+                        @mouseup="resetWeeklySettle" @mouseleave="resetWeeklySettle" @touchend="resetWeeklySettle" @touchcancel="resetWeeklySettle"
+                        :disabled="isCurrentWeekPaid || weeklyEarnedTotal === 0"
+                        :class="['progress-btn sketch-border w-full py-3 font-bold tracking-widest text-xs md:text-sm relative', isCurrentWeekPaid ? 'paid-bg opacity-100' : 'bg-[var(--card-bg)] text-[var(--text-main)] hover:bg-[var(--border-color)] active:translate-y-0']">
+                    <span class="relative z-10 flex items-center justify-center gap-2 pointer-events-none">
+                        <template v-if="isCurrentWeekPaid">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                            WEEK PAID (已結清)
+                        </template>
+                        <template v-else>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                            HOLD 2s: 單週結算
+                        </template>
+                    </span>
+                    <div class="progress-fill" :style="{ width: weeklySettleProgress + '%', transition: weeklySettleProgress > 0 ? 'width 2s linear' : 'none' }"></div>
+                </button>
+            </div>
+            <div class="text-right pl-2">
+                <p class="text-[10px] md:text-xs text-[var(--text-muted)] tracking-widest mb-1 flex items-center justify-end gap-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                    本週金額
+                </p>
+                <p class="text-2xl md:text-3xl font-mono text-[var(--highlight)] leading-none">$<span :class="{'text-[var(--accent-red)]': isCurrentWeekPaid, 'text-[var(--text-main)]': !isCurrentWeekPaid}">{{ weeklyEarnedTotal.toLocaleString() }}</span></p>
             </div>
         </div>
-    </div>
+    </footer>
 
     <!-- Settings Modal -->
-    <div id="modal-settings" class="fixed inset-0 modal-overlay hidden flex items-center justify-center z-50 p-4">
-        <div class="sketch-card w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
-            <div class="flex justify-between items-center mb-6 border-b border-[var(--border-color)] pb-4">
-                <h3 class="text-xl font-light tracking-wider">SETTINGS</h3>
-                <button id="btn-close-settings" class="text-[var(--text-muted)] hover:text-[var(--text-main)]">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+    <div v-if="showSettingsModal" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4">
+        <div class="sketch-card w-full max-w-sm p-5 max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-[var(--border-color)] pb-3 shrink-0">
+                <h3 class="text-lg font-light tracking-wider flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-2.82.33 1.65 1.65 0 0 0-.1 1.51 1.65 1.65 0 0 0 1.51 1H15a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2h-.09a1.65 1.65 0 0 0-1.51-1 1.65 1.65 0 0 0-.1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-.1H3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0 .1-1.51 1.65 1.65 0 0 0-2.82-.33l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51.1H21a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51.1z"></path></svg>
+                    SETTINGS
+                </h3>
+                <button @click="showSettingsModal = false" class="text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
             </div>
             
-            <div class="mb-8">
-                <label for="setting-wage" class="block text-sm text-[var(--text-muted)] tracking-wide mb-2">Hourly Wage (TWD)</label>
-                <div class="flex items-end gap-2">
-                    <input type="number" id="setting-wage" min="0" step="1" class="sketch-input text-2xl w-32 pb-1">
+            <div class="overflow-y-auto hide-scrollbar flex-1 pr-1">
+                <div class="mb-6">
+                    <label class="block text-xs text-[var(--text-muted)] tracking-wide mb-2">Hourly Wage (TWD)</label>
+                    <div class="flex items-end gap-2">
+                        <input type="number" v-model.number="settingsForm.wage" min="0" step="1" class="sketch-input text-xl w-24 pb-1">
+                    </div>
+                </div>
+                
+                <div class="mb-4">
+                    <h4 class="text-xs text-[var(--text-muted)] tracking-wide mb-3">Default Daily Hours</h4>
+                    <div class="space-y-2">
+                        <div v-for="(day, index) in DAY_NAMES" :key="index" class="flex justify-between items-center p-2 rounded border border-[var(--border-color)] bg-[var(--bg-color)] sketch-border">
+                            <span class="text-xs w-20 text-[var(--text-main)]">{{ day }}</span>
+                            <div class="flex items-center gap-1">
+                                <input type="number" v-model.number="settingsForm.defaultHours[index]" min="0" max="24" step="0.5" class="sketch-input w-12 text-right text-sm">
+                                <span class="text-[10px] text-[var(--text-muted)] font-mono">h</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 p-2 border border-[var(--border-color)] bg-[var(--bg-color)] rounded flex gap-2 items-start">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[var(--text-muted)] mt-0.5 flex-shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        <p class="text-[10px] text-[var(--text-muted)] leading-relaxed">Modifications apply only to dates from <strong>today onwards</strong>.</p>
+                    </div>
                 </div>
             </div>
             
-            <div class="mb-8">
-                <h4 class="text-sm text-[var(--text-muted)] tracking-wide mb-4">Default Daily Hours</h4>
-                <div class="space-y-3" id="settings-days-container">
-                    <!-- Day settings injected by JS -->
-                </div>
-                <p class="text-xs text-[var(--accent)] mt-4 opacity-80">* Changes apply to current & future dates only.</p>
+            <div class="flex justify-end gap-3 border-t border-[var(--border-color)] pt-4 mt-2 shrink-0">
+                <button @click="showSettingsModal = false" class="px-3 py-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
+                <button @click="saveSettings" class="sketch-border px-5 py-1.5 text-sm bg-[var(--card-bg)] text-[var(--text-main)] hover:bg-[var(--border-color)]">Apply</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Pay Confirm Modal -->
+    <div v-if="showGlobalPayModal" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4">
+        <div class="sketch-card w-full max-w-sm p-6 text-center relative overflow-hidden">
+            <h3 class="text-lg font-light mb-2 tracking-wider text-[var(--text-main)] flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                SETTLE ALL UNPAID
+            </h3>
+            <p class="text-xs text-[var(--text-muted)] mb-6">Press and hold to mark all accrued hours up to today as <span class="text-[var(--accent-red)] font-bold">PAID</span>. Unpaid Total will reset to 0.</p>
+            
+            <button @mousedown="startGlobalSettlePress" @touchstart.prevent="startGlobalSettlePress"
+                    @mouseup="resetGlobalSettlePress" @mouseleave="resetGlobalSettlePress" @touchend="resetGlobalSettlePress" @touchcancel="resetGlobalSettlePress"
+                    class="progress-btn sketch-border w-full py-3 bg-[var(--card-bg)] text-[var(--text-main)] font-bold tracking-widest text-sm hover:bg-[var(--border-color)] active:translate-y-0 relative border-[var(--border-color)]">
+                <span class="relative z-10 flex items-center justify-center gap-2 pointer-events-none">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>
+                    HOLD TO SETTLE ALL
+                </span>
+                <div class="progress-fill" :style="{ width: globalSettlementProgress + '%', transition: globalSettlementProgress > 0 ? 'width 2s linear' : 'none' }"></div>
+            </button>
+            
+            <button @click="showGlobalPayModal = false" class="mt-4 px-4 py-2 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Day Edit Modal -->
+    <div v-if="showDayModal" class="fixed inset-0 modal-overlay flex items-center justify-center z-50 p-4">
+        <div class="sketch-card w-full max-w-sm p-5 flex flex-col">
+            <div class="flex justify-between items-center mb-4 border-b border-[var(--border-color)] pb-3">
+                <h3 class="text-lg font-light tracking-wider flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                    EDIT {{ activeEditDay?.displayDate }}
+                </h3>
+                <button @click="showDayModal = false" class="text-[var(--text-muted)] hover:text-[var(--text-main)]">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
             </div>
             
-            <div class="flex justify-end gap-4">
-                <button id="btn-cancel-settings" class="px-4 py-2 text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
-                <button id="btn-save-settings" class="sketch-border px-6 py-2 bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]">Apply</button>
+            <div class="flex flex-col gap-6 py-2">
+                <div class="flex items-center justify-between">
+                    <label :for="'modal-off'" class="text-sm tracking-wider cursor-pointer select-none">Holiday (OFF)</label>
+                    <input type="checkbox" id="modal-off" v-model="tempEditForm.isOff" class="sketch-checkbox">
+                </div>
+
+                <div class="flex flex-col gap-2" :class="{ 'opacity-30 pointer-events-none': tempEditForm.isOff }">
+                    <label class="text-sm tracking-wider">Work Hours</label>
+                    <div class="flex items-center justify-center gap-4">
+                        <button @click="tempEditForm.hours = Math.max(0, tempEditForm.hours - 0.5)" class="w-10 h-10 flex items-center justify-center sketch-border text-lg hover:text-white">-</button>
+                        <input type="number" v-model.number="tempEditForm.hours" step="0.5" min="0" max="24" class="w-20 text-center bg-transparent font-mono text-2xl outline-none border-b-2 border-[var(--border-color)] focus:border-[var(--highlight)] pb-1">
+                        <button @click="tempEditForm.hours = Math.min(24, tempEditForm.hours + 0.5)" class="w-10 h-10 flex items-center justify-center sketch-border text-lg hover:text-white">+</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex justify-end gap-3 border-t border-[var(--border-color)] pt-4 mt-4">
+                <button @click="showDayModal = false" class="px-3 py-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text-main)] transition-colors">Cancel</button>
+                <button @click="saveDayEdit" class="sketch-border px-5 py-1.5 text-sm bg-[var(--card-bg)] text-[var(--text-main)] hover:bg-[var(--border-color)]">Save</button>
             </div>
         </div>
     </div>
 
     <script>
-        // --- Utility Functions ---
-        
-        // Get Date string in YYYY-MM-DD format based on local time
-        function getLocalYYYYMMDD(date) {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
+        const { createApp, ref, computed, watch } = Vue;
 
-        // Get Monday of the week for a given date
-        function getMonday(d) {
-            const date = new Date(d);
-            const day = date.getDay();
-            const diff = date.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
-            return new Date(date.setDate(diff));
-        }
+        const App = {
+            setup() {
+                const START_TRACKING_DATE = '2026-11-02';
+                const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+                const DAY_NAMES_SHORT = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
-        function addDays(date, days) {
-            const result = new Date(date);
-            result.setDate(result.getDate() + days);
-            return result;
-        }
+                // --- Utility Functions ---
+                const getLocalYYYYMMDD = (date) => {
+                    const year = date.getFullYear();
+                    const month = String(date.getMonth() + 1).padStart(2, '0');
+                    const day = String(date.getDate()).padStart(2, '0');
+                    return `${year}-${month}-${day}`;
+                };
 
-        const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-        const DAY_NAMES_SHORT = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+                const getMonday = (d) => {
+                    const date = new Date(d);
+                    const day = date.getDay();
+                    const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+                    return new Date(date.setDate(diff));
+                };
 
-        // --- Data Management ---
+                const addDays = (date, days) => {
+                    const result = new Date(date);
+                    result.setDate(result.getDate() + days);
+                    return result;
+                };
 
-        /*
-            Data Structure:
-            - overrides: { "YYYY-MM-DD": { hours: number, isOff: boolean } } -> Explicit user edits
-            - settingsHistory: Array of settings objects ordered by timestamp
-              [{ activeFromStr: "YYYY-MM-DD", wage: number, defaultHours: [mon, tue, wed, thu, fri, sat, sun] }]
-              Index 0 is Monday, 6 is Sunday.
-        */
+                // --- Data Setup ---
+                const todayStr = ref(getLocalYYYYMMDD(new Date()));
 
-        const INITIAL_DATA = {
-            overrides: {},
-            settingsHistory: [
-                {
-                    activeFromStr: "1970-01-01", 
-                    wage: 210,
-                    defaultHours: [0, 2, 2, 2, 2, 5, 5] // Default: Mon 0(off), Tue-Fri 2, Sat-Sun 5
-                }
-            ]
-        };
+                const defaultData = {
+                    overrides: {},
+                    paidWeeks: {},
+                    settingsHistory: [
+                        { activeFromStr: '1970-01-01', wage: 210, defaultHours: [0, 2, 2, 2, 2, 5, 5] }
+                    ]
+                };
 
-        let appData = JSON.parse(localStorage.getItem('wageCalcData')) || INITIAL_DATA;
-        let currentWeekStart = getMonday(new Date());
-        let editingDateStr = null;
+                let storedData = localStorage.getItem('wageCalcDataMorandi_v3');
+                let parsedData = storedData ? JSON.parse(storedData) : null;
+                const appData = ref(parsedData || defaultData);
 
-        function saveData() {
-            localStorage.setItem('wageCalcData', JSON.stringify(appData));
-        }
+                if (!appData.value.settingsHistory) appData.value.settingsHistory = defaultData.settingsHistory;
+                if (!appData.value.overrides) appData.value.overrides = {};
+                if (!appData.value.paidWeeks) appData.value.paidWeeks = {};
 
-        // Determine which settings apply to a specific date string
-        function getActiveSettingsForDate(dateStr) {
-            // History should be sorted oldest to newest implicitly by how we push, 
-            // but let's iterate backwards to find the latest applicable setting.
-            let activeSetting = appData.settingsHistory[0];
-            for (let i = appData.settingsHistory.length - 1; i >= 0; i--) {
-                const setting = appData.settingsHistory[i];
-                if (dateStr >= setting.activeFromStr) {
-                    activeSetting = setting;
-                    break;
-                }
-            }
-            return activeSetting;
-        }
+                watch(appData, (newVal) => {
+                    localStorage.setItem('wageCalcDataMorandi_v3', JSON.stringify(newVal));
+                }, { deep: true });
 
-        // Get effective data for a specific date object
-        function getDayData(dateObj) {
-            const dateStr = getLocalYYYYMMDD(dateObj);
-            
-            // 1. Check for manual override
-            if (appData.overrides[dateStr]) {
+                const currentWeekStart = ref(getMonday(new Date()));
+                const currentWeekStartStr = computed(() => getLocalYYYYMMDD(currentWeekStart.value));
+                
+                const isCurrentWeekPaid = computed(() => !!appData.value.paidWeeks[currentWeekStartStr.value]);
+
+                // --- Core Logic ---
+                const getActiveSettings = (dateStr) => {
+                    let active = appData.value.settingsHistory[0];
+                    for (let i = appData.value.settingsHistory.length - 1; i >= 0; i--) {
+                        if (dateStr >= appData.value.settingsHistory[i].activeFromStr) {
+                            return appData.value.settingsHistory[i];
+                        }
+                    }
+                    return active;
+                };
+
+                const isEarned = (targetDateStr) => {
+                    const now = new Date();
+                    const todayDateStr = getLocalYYYYMMDD(now);
+                    if (targetDateStr < todayDateStr) return true;
+                    if (targetDateStr > todayDateStr) return false;
+                    return now.getHours() >= 5; // The 5 AM rule
+                };
+
+                const getDayData = (dateObj) => {
+                    const dateStr = getLocalYYYYMMDD(dateObj);
+                    let isOff = false, hours = 0;
+                    
+                    if (appData.value.overrides[dateStr]) {
+                        isOff = appData.value.overrides[dateStr].isOff;
+                        hours = appData.value.overrides[dateStr].hours;
+                    } else {
+                        const settings = getActiveSettings(dateStr);
+                        const dayIndex = (dateObj.getDay() + 6) % 7; // Mon=0
+                        hours = settings.defaultHours[dayIndex];
+                        isOff = hours === 0;
+                    }
+                    
+                    const settings = getActiveSettings(dateStr);
+                    const wage = hours * settings.wage;
+                    const earned = isEarned(dateStr);
+                    
+                    const weekOfDateStr = getLocalYYYYMMDD(getMonday(dateObj));
+                    const isPaid = !!appData.value.paidWeeks[weekOfDateStr];
+
+                    return {
+                        dateObj, dateStr,
+                        dayIndex: (dateObj.getDay() + 6) % 7,
+                        isOff, hours, wage,
+                        isEarned: earned,
+                        isPaid,
+                        displayDate: `${String(dateObj.getMonth() + 1).padStart(2, '0')}/${String(dateObj.getDate()).padStart(2, '0')}`
+                    };
+                };
+
+                // --- Computed Properties ---
+                const weekDays = computed(() => {
+                    const days = [];
+                    for (let i = 0; i < 7; i++) {
+                        days.push(getDayData(addDays(currentWeekStart.value, i)));
+                    }
+                    return days;
+                });
+
+                const weekDisplay = computed(() => {
+                    const start = currentWeekStart.value;
+                    const end = addDays(start, 6);
+                    const format = (d) => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+                    return `${format(start)} - ${format(end)}`;
+                });
+
+                const weeklyEarnedTotal = computed(() => {
+                    return weekDays.value.reduce((sum, day) => sum + (day.isEarned ? day.wage : 0), 0);
+                });
+
+                const unpaidTotal = computed(() => {
+                    let total = 0;
+                    const start = new Date(`${START_TRACKING_DATE}T00:00:00`);
+                    const end = new Date(); 
+                    
+                    let iter = new Date(start);
+                    let safety = 0;
+                    while (iter <= end && safety < 10000) {
+                        const dData = getDayData(iter);
+                        if (dData.isEarned && !dData.isPaid) {
+                            total += dData.wage;
+                        }
+                        iter = addDays(iter, 1);
+                        safety++;
+                    }
+                    return total;
+                });
+
+                // --- Inline Day Editing ---
+                const saveDayOverride = (dateStr, isOff, hours) => {
+                    appData.value.overrides[dateStr] = { isOff, hours: isOff ? 0 : Math.max(0, hours) };
+                };
+
+                const toggleDayOff = (day, checked) => {
+                    saveDayOverride(day.dateStr, checked, checked ? 0 : day.hours);
+                };
+
+                const setHours = (day, hours) => {
+                    let h = isNaN(hours) ? 0 : hours;
+                    saveDayOverride(day.dateStr, day.isOff, h);
+                };
+
+                const adjustHours = (day, amount) => {
+                    let newHours = day.hours + amount;
+                    if (newHours >= 0 && newHours <= 24) {
+                        saveDayOverride(day.dateStr, day.isOff, newHours);
+                    }
+                };
+
+                // --- Day Edit Modal ---
+                const showDayModal = ref(false);
+                const activeEditDay = ref(null);
+                const tempEditForm = ref({ isOff: false, hours: 0 });
+
+                const openDayEdit = (day) => {
+                    if (day.isPaid) return; // Cannot edit days that are already paid
+                    activeEditDay.value = day;
+                    tempEditForm.value = { isOff: day.isOff, hours: day.hours };
+                    showDayModal.value = true;
+                };
+
+                const saveDayEdit = () => {
+                    if (activeEditDay.value) {
+                        saveDayOverride(
+                            activeEditDay.value.dateStr, 
+                            tempEditForm.value.isOff, 
+                            tempEditForm.value.isOff ? 0 : Math.max(0, tempEditForm.value.hours)
+                        );
+                    }
+                    showDayModal.value = false;
+                };
+
+                // --- Navigation ---
+                const changeWeek = (days) => { currentWeekStart.value = addDays(currentWeekStart.value, days); };
+                const goToToday = () => { currentWeekStart.value = getMonday(new Date()); };
+
+                // --- Settings Modal ---
+                const showSettingsModal = ref(false);
+                const settingsForm = ref({ wage: 0, defaultHours: [] });
+
+                const openSettings = () => {
+                    const latest = appData.value.settingsHistory[appData.value.settingsHistory.length - 1];
+                    settingsForm.value.wage = latest.wage;
+                    settingsForm.value.defaultHours = [...latest.defaultHours];
+                    showSettingsModal.value = true;
+                };
+
+                const saveSettings = () => {
+                    const today = getLocalYYYYMMDD(new Date());
+                    const latest = appData.value.settingsHistory[appData.value.settingsHistory.length - 1];
+                    
+                    if (latest.activeFromStr === today) {
+                        latest.wage = settingsForm.value.wage;
+                        latest.defaultHours = [...settingsForm.value.defaultHours];
+                    } else {
+                        appData.value.settingsHistory.push({
+                            activeFromStr: today,
+                            wage: settingsForm.value.wage,
+                            defaultHours: [...settingsForm.value.defaultHours]
+                        });
+                    }
+                    showSettingsModal.value = false;
+                };
+
+                // --- Weekly Settlement ---
+                let weeklyPressTimer = null;
+                const weeklySettleProgress = ref(0);
+
+                const startWeeklySettle = (e) => {
+                    if (isCurrentWeekPaid.value || weeklyEarnedTotal.value === 0) return;
+                    if (e.type === 'touchstart') e.preventDefault();
+                    setTimeout(() => { weeklySettleProgress.value = 100; }, 10);
+                    weeklyPressTimer = setTimeout(() => {
+                        appData.value.paidWeeks[currentWeekStartStr.value] = true;
+                        resetWeeklySettle();
+                    }, 2000);
+                };
+
+                const resetWeeklySettle = () => {
+                    clearTimeout(weeklyPressTimer);
+                    weeklySettleProgress.value = 0;
+                };
+
+                // --- Global Settlement Modal ---
+                const showGlobalPayModal = ref(false);
+                let globalPressTimer = null;
+                const globalSettlementProgress = ref(0);
+
+                const openGlobalPay = () => {
+                    if (unpaidTotal.value > 0) showGlobalPayModal.value = true;
+                };
+
+                const startGlobalSettlePress = (e) => {
+                    if (e.type === 'touchstart') e.preventDefault();
+                    setTimeout(() => { globalSettlementProgress.value = 100; }, 10);
+                    globalPressTimer = setTimeout(() => {
+                        // Mark all weeks from START to CURRENT TODAY as paid
+                        const start = new Date(`${START_TRACKING_DATE}T00:00:00`);
+                        const end = new Date();
+                        let iter = getMonday(start);
+                        
+                        while (iter <= end) {
+                            appData.value.paidWeeks[getLocalYYYYMMDD(iter)] = true;
+                            iter = addDays(iter, 7);
+                        }
+                        
+                        resetGlobalSettlePress();
+                        showGlobalPayModal.value = false;
+                    }, 2000);
+                };
+
+                const resetGlobalSettlePress = () => {
+                    clearTimeout(globalPressTimer);
+                    globalSettlementProgress.value = 0;
+                };
+
                 return {
-                    isOff: appData.overrides[dateStr].isOff,
-                    hours: appData.overrides[dateStr].hours,
-                    wage: appData.overrides[dateStr].hours * getActiveSettingsForDate(dateStr).wage
+                    appData, todayStr, currentWeekStart, weekDays, weekDisplay,
+                    weeklyEarnedTotal, unpaidTotal, isCurrentWeekPaid, DAY_NAMES, DAY_NAMES_SHORT,
+                    changeWeek, goToToday,
+                    toggleDayOff, adjustHours, setHours,
+                    showDayModal, activeEditDay, tempEditForm, openDayEdit, saveDayEdit,
+                    showSettingsModal, settingsForm, openSettings, saveSettings,
+                    showGlobalPayModal, openGlobalPay, 
+                    startGlobalSettlePress, resetGlobalSettlePress, globalSettlementProgress,
+                    startWeeklySettle, resetWeeklySettle, weeklySettleProgress
                 };
             }
+        };
 
-            // 2. Use applicable default settings
-            const settings = getActiveSettingsForDate(dateStr);
-            // JS getDay(): Sun=0, Mon=1... Map to our array (Mon=0, Sun=6)
-            const dayIndex = (dateObj.getDay() + 6) % 7; 
-            const hours = settings.defaultHours[dayIndex];
-            
-            return {
-                isOff: hours === 0, // Default logic: if 0 hours, it's an off day
-                hours: hours,
-                wage: hours * settings.wage
-            };
-        }
-
-        // --- DOM Elements ---
-        const gridEl = document.getElementById('calendar-grid');
-        const weekDisplayEl = document.getElementById('week-display');
-        const summaryHoursEl = document.getElementById('summary-hours');
-        const summaryWageEl = document.getElementById('summary-wage');
-
-        // Modals
-        const modalEdit = document.getElementById('modal-edit-day');
-        const modalSettings = document.getElementById('modal-settings');
-
-        // --- Rendering ---
-
-        function renderCalendar() {
-            gridEl.innerHTML = '';
-            let totalHours = 0;
-            let totalWage = 0;
-
-            const weekEnd = addDays(currentWeekStart, 6);
-            weekDisplayEl.innerText = `${currentWeekStart.toLocaleDateString(undefined, {month:'numeric', day:'numeric'})} - ${weekEnd.toLocaleDateString(undefined, {month:'numeric', day:'numeric'})}`;
-
-            const todayStr = getLocalYYYYMMDD(new Date());
-
-            for (let i = 0; i < 7; i++) {
-                const currentDate = addDays(currentWeekStart, i);
-                const dateStr = getLocalYYYYMMDD(currentDate);
-                const dayData = getDayData(currentDate);
-                
-                totalHours += dayData.hours;
-                totalWage += dayData.wage;
-
-                const isToday = dateStr === todayStr;
-                const isPast = dateStr < todayStr;
-                const isOff = dayData.isOff;
-
-                // Build Card HTML
-                const card = document.createElement('div');
-                card.className = `sketch-border bg-[var(--card-bg)] p-4 flex-1 min-w-[140px] cursor-pointer flex flex-col justify-between relative group ${isToday ? 'border-[var(--highlight)]' : ''}`;
-                card.onclick = () => openEditModal(dateStr, currentDate);
-
-                let statusBadge = '';
-                if (isToday) {
-                    statusBadge = `<span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--highlight)]" title="Today"></span>`;
-                }
-
-                let contentHtml = '';
-                if (isOff) {
-                    contentHtml = `
-                        <div class="flex-1 flex items-center justify-center my-4">
-                            <span class="text-xl font-mono text-[var(--text-muted)] rotate-[-10deg] border border-[var(--text-muted)] px-3 py-1 rounded">OFF</span>
-                        </div>
-                        <div class="text-right border-t border-[#3a3a36] pt-2 mt-auto">
-                            <p class="text-xs text-[var(--text-muted)]">Wage</p>
-                            <p class="font-mono text-[var(--text-muted)]">0</p>
-                        </div>
-                    `;
-                } else {
-                    contentHtml = `
-                        <div class="flex-1 flex flex-col justify-center my-4">
-                            <p class="text-3xl font-mono text-[var(--text-main)] group-hover:text-[var(--highlight)] transition-colors">${dayData.hours}<span class="text-sm ml-1 text-[var(--text-muted)]">h</span></p>
-                        </div>
-                        <div class="text-right border-t border-[#3a3a36] pt-2 mt-auto">
-                            <p class="text-xs text-[var(--text-muted)] tracking-wider">WAGE</p>
-                            <p class="font-mono text-lg text-[var(--accent)]">${dayData.wage}</p>
-                        </div>
-                    `;
-                }
-
-                card.innerHTML = `
-                    ${statusBadge}
-                    <div class="flex justify-between items-baseline mb-2">
-                        <h3 class="font-medium tracking-widest text-sm ${isToday ? 'text-[var(--highlight)]' : 'text-[var(--text-muted)]'}">${DAY_NAMES_SHORT[i]}</h3>
-                        <span class="text-xs font-mono text-[var(--text-muted)]">${currentDate.getDate()}</span>
-                    </div>
-                    ${contentHtml}
-                    <!-- Edit overlay hint -->
-                    <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded backdrop-blur-[1px]">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                    </div>
-                `;
-                
-                gridEl.appendChild(card);
-            }
-
-            summaryHoursEl.innerText = totalHours;
-            summaryWageEl.innerText = totalWage.toLocaleString();
-        }
-
-        // --- Edit Day Modal Logic ---
-        
-        const editIsOffCheckbox = document.getElementById('edit-is-off');
-        const editHoursInput = document.getElementById('edit-hours');
-        const editHoursContainer = document.getElementById('edit-hours-container');
-
-        function openEditModal(dateStr, dateObj) {
-            editingDateStr = dateStr;
-            const dayData = getDayData(dateObj);
-            
-            document.getElementById('edit-day-name').innerText = DAY_NAMES[(dateObj.getDay() + 6) % 7];
-            document.getElementById('edit-day-date').innerText = dateStr;
-            
-            editIsOffCheckbox.checked = dayData.isOff;
-            editHoursInput.value = dayData.hours;
-            
-            toggleHoursInput();
-            
-            modalEdit.classList.remove('hidden');
-        }
-
-        function closeEditModal() {
-            modalEdit.classList.add('hidden');
-            editingDateStr = null;
-        }
-
-        function toggleHoursInput() {
-            if (editIsOffCheckbox.checked) {
-                editHoursContainer.style.opacity = '0.3';
-                editHoursInput.disabled = true;
-                editHoursInput.value = 0;
-            } else {
-                editHoursContainer.style.opacity = '1';
-                editHoursInput.disabled = false;
-                // If it was 0, suggest a default when untoggled, but for simplicity let user type
-            }
-        }
-
-        editIsOffCheckbox.addEventListener('change', toggleHoursInput);
-
-        document.getElementById('btn-save-edit').addEventListener('click', () => {
-            if (!editingDateStr) return;
-            
-            const isOff = editIsOffCheckbox.checked;
-            const hours = isOff ? 0 : parseFloat(editHoursInput.value) || 0;
-
-            appData.overrides[editingDateStr] = { isOff, hours };
-            saveData();
-            renderCalendar();
-            closeEditModal();
-        });
-
-        document.getElementById('btn-close-edit').addEventListener('click', closeEditModal);
-        document.getElementById('btn-cancel-edit').addEventListener('click', closeEditModal);
-
-        // --- Settings Modal Logic ---
-
-        function openSettingsModal() {
-            // Get latest settings
-            const latestSettings = appData.settingsHistory[appData.settingsHistory.length - 1];
-            
-            document.getElementById('setting-wage').value = latestSettings.wage;
-            
-            const daysContainer = document.getElementById('settings-days-container');
-            daysContainer.innerHTML = '';
-            
-            DAY_NAMES.forEach((dayName, index) => {
-                const row = document.createElement('div');
-                row.className = 'flex justify-between items-center bg-[#1e1e1d] p-2 rounded border border-[#3a3a36]';
-                row.innerHTML = `
-                    <span class="text-sm w-24">${dayName}</span>
-                    <div class="flex items-center gap-2">
-                        <input type="number" id="set-hr-${index}" min="0" max="24" step="0.5" value="${latestSettings.defaultHours[index]}" class="sketch-input w-16 text-right">
-                        <span class="text-xs text-[var(--text-muted)]">h</span>
-                    </div>
-                `;
-                daysContainer.appendChild(row);
-            });
-
-            modalSettings.classList.remove('hidden');
-        }
-
-        function closeSettingsModal() {
-            modalSettings.classList.add('hidden');
-        }
-
-        document.getElementById('btn-save-settings').addEventListener('click', () => {
-            const newWage = parseFloat(document.getElementById('setting-wage').value) || 0;
-            const newHours = [];
-            for (let i = 0; i < 7; i++) {
-                newHours.push(parseFloat(document.getElementById(`set-hr-${i}`).value) || 0);
-            }
-
-            const todayStr = getLocalYYYYMMDD(new Date());
-            
-            // Check if latest setting is already from today
-            const latestSetting = appData.settingsHistory[appData.settingsHistory.length - 1];
-            
-            if (latestSetting.activeFromStr === todayStr) {
-                // Update today's settings
-                latestSetting.wage = newWage;
-                latestSetting.defaultHours = newHours;
-            } else {
-                // Push new historical record
-                appData.settingsHistory.push({
-                    activeFromStr: todayStr,
-                    wage: newWage,
-                    defaultHours: newHours
-                });
-            }
-
-            saveData();
-            renderCalendar();
-            closeSettingsModal();
-        });
-
-        document.getElementById('btn-close-settings').addEventListener('click', closeSettingsModal);
-        document.getElementById('btn-cancel-settings').addEventListener('click', closeSettingsModal);
-        document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
-
-        // --- Navigation ---
-        
-        document.getElementById('btn-prev-week').addEventListener('click', () => {
-            currentWeekStart = addDays(currentWeekStart, -7);
-            renderCalendar();
-        });
-
-        document.getElementById('btn-next-week').addEventListener('click', () => {
-            currentWeekStart = addDays(currentWeekStart, 7);
-            renderCalendar();
-        });
-
-        document.getElementById('btn-today').addEventListener('click', () => {
-            currentWeekStart = getMonday(new Date());
-            renderCalendar();
-        });
-
-        // Initialize
-        renderCalendar();
-
+        createApp(App).mount('#app');
     </script>
 </body>
 </html>
